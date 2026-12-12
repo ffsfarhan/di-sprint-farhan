@@ -891,6 +891,18 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
+.demo-note {
+  margin-top: 7px !important;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+  color: var(--muted) !important;
+  font-size: 9.5px !important;
+}
+
+.demo-note strong {
+  color: var(--ink);
+}
+
 .reset-button {
   margin-top: 13px;
 }

@@ -703,6 +703,12 @@ function App() {
                         10:00 AM cutoff is enforced in code: 10:00 is accepted, 10:01
                         is rejected.
                       </p>
+                      {mode === 'live' && !cutoffOpen && (
+                        <p className="demo-note">
+                          Demo tip: choose <strong>Simulated</strong> above, then
+                          9:45 AM, to test an accepted order.
+                        </p>
+                      )}
                     </div>
 
                     <button
