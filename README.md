@@ -1,5 +1,7 @@
 # Annapoorna Tiffin Centre — lunch orders and kitchen counts
 
+[![Test and deploy](https://github.com/ffsfarhan/di-sprint-farhan/actions/workflows/deploy.yml/badge.svg)](https://github.com/ffsfarhan/di-sprint-farhan/actions/workflows/deploy.yml)
+
 A small, working web app for a fictional Mysuru tiffin kitchen that cooks 250 lunch
 boxes a day for offices across two kitchens.
 
@@ -303,6 +305,7 @@ di-sprint-farhan/
 ├── package-lock.json
 ├── vite.config.js
 ├── README.md
+├── DEMO_NOTES.md
 ├── pitch.html
 └── pitch.pdf
 ```
