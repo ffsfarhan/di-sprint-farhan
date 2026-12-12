@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DAILY_CAPACITY,
   KITCHENS,
-  KITCHEN_IDS,
   annotateOrders,
   autoAssignKitchen,
   computeTotals,
@@ -10,6 +9,7 @@ import {
   formatDateIST,
   formatTime12,
   formatTime24,
+  getCapacityPercent,
   getISTMinutes,
   getKitchenLabel,
   getSampleOrders,
@@ -17,12 +17,12 @@ import {
   parseTimeToMinutes,
   validateOrderInput,
 } from './lib/orderLogic.js';
-
-const STORAGE_KEYS = {
-  orders: 'annapoorna.orders.v1',
-  mode: 'annapoorna.timeMode.v1',
-  simulatedMinutes: 'annapoorna.simulatedMinutes.v1',
-};
+import {
+  STORAGE_KEYS,
+  loadOrders,
+  loadSimulatedMinutes,
+  loadTimeMode,
+} from './lib/storage.js';
 
 const EMPTY_FORM = {
   officeName: '',
@@ -30,64 +30,6 @@ const EMPTY_FORM = {
   veg: '',
   nonVeg: '',
 };
-
-const DEFAULT_SIMULATED_MINUTES = 9 * 60 + 45; // 09:45 AM
-
-function readJSON(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (raw === null) return fallback;
-    return JSON.parse(raw);
-  } catch {
-    return fallback;
-  }
-}
-
-function sanitizeStoredOrders(raw) {
-  if (!Array.isArray(raw)) return null;
-
-  return raw
-    .filter(
-      (order) =>
-        order &&
-        typeof order.id === 'string' &&
-        typeof order.officeName === 'string' &&
-        order.officeName.trim().length > 0 &&
-        KITCHEN_IDS.includes(order.kitchen) &&
-        Number.isInteger(order.veg) &&
-        order.veg >= 0 &&
-        Number.isInteger(order.nonVeg) &&
-        order.nonVeg >= 0 &&
-        order.veg + order.nonVeg > 0 &&
-        Number.isInteger(order.placedAt) &&
-        order.placedAt >= 0 &&
-        order.placedAt < 24 * 60,
-    )
-    .map((order) => {
-      const accepted = isAcceptedAt(order.placedAt);
-      return {
-        id: order.id,
-        officeName: order.officeName.trim().replace(/\s+/g, ' '),
-        kitchen: order.kitchen,
-        veg: order.veg,
-        nonVeg: order.nonVeg,
-        placedAt: order.placedAt,
-        status: accepted ? 'accepted' : 'rejected',
-        reason: accepted ? null : 'After 10:00 AM cutoff',
-      };
-    });
-}
-
-function getInitialMode() {
-  return readJSON(STORAGE_KEYS.mode, 'live') === 'simulated' ? 'simulated' : 'live';
-}
-
-function getInitialSimulatedMinutes() {
-  const stored = Number(readJSON(STORAGE_KEYS.simulatedMinutes, DEFAULT_SIMULATED_MINUTES));
-  return Number.isInteger(stored) && stored >= 0 && stored < 24 * 60
-    ? stored
-    : DEFAULT_SIMULATED_MINUTES;
-}
 
 function getInitialView() {
   if (typeof window === 'undefined') return 'order';
@@ -165,12 +107,9 @@ function TimePanel({ mode, simMinutes, effectiveMinutes, onModeChange, onPickTim
 }
 
 function App() {
-  const [orders, setOrders] = useState(() => {
-    const stored = sanitizeStoredOrders(readJSON(STORAGE_KEYS.orders, null));
-    return stored ?? getSampleOrders();
-  });
-  const [mode, setMode] = useState(getInitialMode);
-  const [simMinutes, setSimMinutes] = useState(getInitialSimulatedMinutes);
+  const [orders, setOrders] = useState(loadOrders);
+  const [mode, setMode] = useState(loadTimeMode);
+  const [simMinutes, setSimMinutes] = useState(loadSimulatedMinutes);
   const [liveMinutes, setLiveMinutes] = useState(() => getISTMinutes());
   const [view, setView] = useState(getInitialView);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -675,10 +614,7 @@ function App() {
                             totals.isOverCapacity ? 'capacity-fill--over' : ''
                           }`}
                           style={{
-                            width: `${Math.min(
-                              100,
-                              (acceptedTotal / DAILY_CAPACITY) * 100,
-                            )}%`,
+                            width: `${getCapacityPercent(acceptedTotal)}%`,
                           }}
                         />
                       </div>
@@ -995,10 +931,7 @@ function App() {
                         totals.isOverCapacity ? 'capacity-fill--over' : ''
                       }`}
                       style={{
-                        width: `${Math.min(
-                          100,
-                          (acceptedTotal / DAILY_CAPACITY) * 100,
-                        )}%`,
+                        width: `${getCapacityPercent(acceptedTotal)}%`,
                       }}
                     />
                   </div>

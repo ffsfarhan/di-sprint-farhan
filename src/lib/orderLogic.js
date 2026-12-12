@@ -87,7 +87,8 @@ export function normalizeOfficeName(value) {
 
 /**
  * Parse a box quantity from a form field.
- * Blank means zero. Only non-negative whole numbers are allowed.
+ * Blank means zero. Only non-negative whole numbers are allowed; decimal
+ * notation such as "2.5" or "2.0" is rejected rather than silently rounded.
  */
 export function parseBoxCount(raw) {
   if (raw === null || raw === undefined) {
@@ -99,16 +100,21 @@ export function parseBoxCount(raw) {
     return { ok: true, value: 0 };
   }
 
-  if (!/^-?\d+(\.\d+)?$/.test(text)) {
+  if (text.startsWith('-')) {
+    return { ok: false, error: 'Boxes cannot be negative.' };
+  }
+
+  if (/^\d+\.\d+$/.test(text)) {
+    return { ok: false, error: 'Boxes must be a whole number, not a decimal.' };
+  }
+
+  if (!/^\d+$/.test(text)) {
     return { ok: false, error: 'Enter a whole number of boxes.' };
   }
 
   const value = Number(text);
-  if (!Number.isFinite(value) || !Number.isInteger(value)) {
-    return { ok: false, error: 'Boxes must be a whole number, not a decimal.' };
-  }
-  if (value < 0) {
-    return { ok: false, error: 'Boxes cannot be negative.' };
+  if (!Number.isSafeInteger(value)) {
+    return { ok: false, error: 'Enter a whole number of boxes.' };
   }
   if (value > MAX_BOXES_PER_ORDER) {
     return { ok: false, error: `Maximum ${MAX_BOXES_PER_ORDER} boxes per order.` };
@@ -154,6 +160,13 @@ export function validateOrderInput({ officeName, veg, nonVeg } = {}) {
 
 function emptyKitchenTotal() {
   return { orders: 0, veg: 0, nonVeg: 0, total: 0 };
+}
+
+/** Progress-bar width capped at 100, even when the day goes over capacity. */
+export function getCapacityPercent(total) {
+  const numeric = Number(total);
+  if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+  return Math.min(100, (numeric / DAILY_CAPACITY) * 100);
 }
 
 /**

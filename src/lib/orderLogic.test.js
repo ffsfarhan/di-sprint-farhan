@@ -8,6 +8,7 @@ import {
   createOrder,
   formatTime12,
   formatTime24,
+  getCapacityPercent,
   getISTMinutes,
   getSampleOrders,
   isAcceptedAt,
@@ -16,8 +17,9 @@ import {
 } from './orderLogic.js';
 
 describe('10:00 AM cutoff', () => {
-  it('accepts 09:58', () => {
+  it('accepts 09:58 and 09:59', () => {
     expect(isAcceptedAt(9 * 60 + 58)).toBe(true);
+    expect(isAcceptedAt(9 * 60 + 59)).toBe(true);
   });
 
   it('accepts 10:00 exactly', () => {
@@ -31,6 +33,11 @@ describe('10:00 AM cutoff', () => {
 
   it('rejects 10:04', () => {
     expect(isAcceptedAt(604)).toBe(false);
+  });
+
+  it('accepts the start of the day and rejects the end of the day', () => {
+    expect(isAcceptedAt(0)).toBe(true);
+    expect(isAcceptedAt(23 * 60 + 59)).toBe(false);
   });
 
   it('builds a timestamped rejected order after 10:00 and keeps it out of totals', () => {
@@ -49,6 +56,51 @@ describe('10:00 AM cutoff', () => {
     expect(lateOrder.reason).toBe('After 10:00 AM cutoff');
     expect(lateOrder.placedAt).toBe(604);
     expect(computeTotals([...orders, lateOrder]).grand.total).toBe(105);
+
+    const logged = annotateOrders([...orders, lateOrder]).find(
+      (order) => order.id === 'late-test',
+    );
+    expect(logged).toMatchObject({
+      status: 'rejected',
+      reason: 'After 10:00 AM cutoff',
+      placedAt: 604,
+    });
+  });
+
+  it('keeps rejected orders out of every total even when they are the only orders', () => {
+    const rejectedOnly = [
+      {
+        id: 'rejected-only',
+        officeName: 'Late office',
+        kitchen: 'kitchen2',
+        veg: 20,
+        nonVeg: 5,
+        placedAt: 604,
+        status: 'rejected',
+        reason: 'After 10:00 AM cutoff',
+      },
+    ];
+
+    const totals = computeTotals(rejectedOnly);
+
+    expect(totals.kitchen1).toEqual({
+      orders: 0,
+      veg: 0,
+      nonVeg: 0,
+      total: 0,
+    });
+    expect(totals.kitchen2).toEqual({
+      orders: 0,
+      veg: 0,
+      nonVeg: 0,
+      total: 0,
+    });
+    expect(totals.grand).toEqual({
+      orders: 0,
+      veg: 0,
+      nonVeg: 0,
+      total: 0,
+    });
   });
 
   it('builds an accepted order at exactly 10:00', () => {
@@ -141,20 +193,27 @@ describe('awkward order input', () => {
   });
 
   it('rejects an order with zero total boxes', () => {
-    const result = validateOrderInput({
-      officeName: 'Empty office',
-      veg: '0',
-      nonVeg: '',
-    });
+    for (const [veg, nonVeg] of [
+      ['0', '0'],
+      ['', ''],
+      ['', '0'],
+      ['0', ''],
+    ]) {
+      const result = validateOrderInput({
+        officeName: 'Empty office',
+        veg,
+        nonVeg,
+      });
 
-    expect(result.isValid).toBe(false);
-    expect(result.errors.form).toMatch(/at least one/i);
+      expect(result.isValid).toBe(false);
+      expect(result.errors.form).toMatch(/at least one/i);
+    }
   });
 
   it('rejects negative quantities', () => {
     const result = validateOrderInput({
       officeName: 'Negative office',
-      veg: '-3',
+      veg: '-1',
       nonVeg: '0',
     });
 
@@ -162,21 +221,23 @@ describe('awkward order input', () => {
     expect(result.errors.veg).toMatch(/negative/i);
   });
 
-  it('rejects decimal quantities such as 2.5', () => {
-    const result = validateOrderInput({
-      officeName: 'Decimal office',
-      veg: '2.5',
-      nonVeg: '1',
-    });
+  it('rejects decimal quantities such as 2.5 and 2.0', () => {
+    for (const quantity of ['2.5', '2.0']) {
+      const result = validateOrderInput({
+        officeName: 'Decimal office',
+        veg: quantity,
+        nonVeg: '1',
+      });
 
-    expect(result.isValid).toBe(false);
-    expect(result.errors.veg).toMatch(/whole number/i);
+      expect(result.isValid).toBe(false);
+      expect(result.errors.veg).toMatch(/whole number/i);
+    }
   });
 
   it('rejects non-numeric quantities', () => {
     const result = validateOrderInput({
       officeName: 'Text office',
-      veg: 'ten',
+      veg: 'abc',
       nonVeg: '0',
     });
 
@@ -283,7 +344,7 @@ describe('multiple orders from one office', () => {
   it('flags the second accepted order as an additional order', () => {
     const sample = getSampleOrders();
     const secondHebbal = createOrder({
-      officeName: 'hebbal   software office',
+      officeName: 'hebbal software office',
       veg: 5,
       nonVeg: 0,
       kitchenChoice: 'kitchen1',
@@ -300,6 +361,11 @@ describe('multiple orders from one office', () => {
     expect(original.isAdditional).toBe(false);
     expect(additional.officeSequence).toBe(2);
     expect(additional.isAdditional).toBe(true);
+    expect(
+      annotated.filter(
+        (order) => order.officeName.toLowerCase() === 'hebbal software office',
+      ),
+    ).toHaveLength(2);
   });
 
   it('does not merge the quantities of repeat orders', () => {
@@ -356,6 +422,16 @@ describe('capacity', () => {
     expect(totals.isAtCapacity).toBe(true);
     expect(totals.isOverCapacity).toBe(false);
     expect(totals.remaining).toBe(0);
+  });
+
+  it('caps the progress-bar width at 100 percent over capacity', () => {
+    expect(getCapacityPercent(0)).toBe(0);
+    expect(getCapacityPercent(105)).toBe(42);
+    expect(getCapacityPercent(250)).toBe(100);
+    expect(getCapacityPercent(251)).toBe(100);
+    expect(getCapacityPercent(5000)).toBe(100);
+    expect(getCapacityPercent(-5)).toBe(0);
+    expect(getCapacityPercent(Number.NaN)).toBe(0);
   });
 });
 

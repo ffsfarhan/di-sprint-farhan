@@ -247,13 +247,17 @@ npm run test:watch
 
 The suite covers:
 
-- cutoff: `09:58` accepted, `10:00` accepted, `10:01` and `10:04` rejected;
+- cutoff: `09:59` accepted, `10:00` accepted, `10:01` and `10:04` rejected,
+  `00:00` accepted and `23:59` rejected;
 - sample totals: Kitchen 1 = 70 veg / 20 non-veg / 90 boxes, Kitchen 2 = 15 veg /
   0 non-veg / 15 boxes, grand total 105; the 10:04 order is excluded;
-- validation: blank office, zero boxes, negative, decimal, text;
+- validation: blank office, zero boxes, negative, decimal notation (`2.5`, `2.0`),
+  non-numeric text and blank quantity fields;
 - auto-balance: lower-box kitchen, ties, rejected orders ignored;
-- multiple orders: additional flag, quantities not merged;
-- capacity: 250 is at capacity, 251 is over;
+- multiple orders: case-insensitive additional flag, quantities not merged;
+- capacity: 250 is at capacity, 251 is over, and the progress bar caps at 100%;
+- storage recovery: corrupt JSON, missing keys, blocked storage, invalid records
+  and duplicate ids all resolve safely;
 - IST clock conversion and time parsing.
 
 ### Deployment
@@ -296,7 +300,9 @@ di-sprint-farhan/
 ├── src/
 │   ├── lib/
 │   │   ├── orderLogic.js
-│   │   └── orderLogic.test.js
+│   │   ├── orderLogic.test.js
+│   │   ├── storage.js
+│   │   └── storage.test.js
 │   ├── App.jsx
 │   ├── main.jsx
 │   └── styles.css
