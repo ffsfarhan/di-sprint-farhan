@@ -112,9 +112,9 @@ the app to the real clock.
 | **Grand total** | **85** | **20** | **105** |
 
 The Law college order (10 non-veg at 10:04) is excluded. If it were wrongly
-included, the grand total would read **115** and Kitchen 2 would read **25
-non-veg boxes** — a 10-box overcount, and exactly the kind of error the kitchen
-cannot afford.
+included, the grand total would read **115** and Kitchen 2 would read **25 total
+boxes** (15 veg, 10 non-veg) — a 10-box overcount, and exactly the kind of error
+the kitchen cannot afford.
 
 ---
 
