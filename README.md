@@ -264,8 +264,9 @@ The suite covers:
 
 The repository is configured for GitHub Pages with Vite's base path
 `/di-sprint-farhan/`. In the repository, open **Settings → Pages** and set
-**Source** to **GitHub Actions**. Every push to `main` runs the tests first, then
-builds and deploys. The workflow can also be run manually from the Actions tab.
+**Source** to **GitHub Actions**. Every push runs the test suite; pushes to
+`main` that pass the tests are then built and deployed. The workflow can also be
+run manually from the Actions tab.
 
 ### Scope note
 
