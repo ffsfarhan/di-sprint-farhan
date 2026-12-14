@@ -40,6 +40,17 @@ function orderCountLabel(count) {
   return `${count} ${count === 1 ? 'order' : 'orders'}`;
 }
 
+function getCapacityFillColor(utilization) {
+  if (utilization >= 0.9) return '#ef4444';
+  if (utilization >= 0.7) return '#f59e0b';
+  return '#22c55e';
+}
+
+function getDraftBoxes(value) {
+  const numeric = Number(value);
+  return Number.isInteger(numeric) && numeric > 0 ? numeric : 0;
+}
+
 function TimePanel({ mode, simMinutes, effectiveMinutes, onModeChange, onPickTime }) {
   return (
     <div className="time-panel" aria-label="Time mode and demo clock">
@@ -266,6 +277,8 @@ function App() {
 
   const acceptedTotal = totals.grand.total;
   const rejectedCount = rejectedOrders.length;
+  const draftTotal = getDraftBoxes(form.veg) + getDraftBoxes(form.nonVeg);
+  const remainingAfterDraft = totals.remaining - draftTotal;
 
   return (
     <div className="app-shell">
@@ -285,13 +298,15 @@ function App() {
             </span>
           </div>
 
-          <TimePanel
-            mode={mode}
-            simMinutes={simMinutes}
-            effectiveMinutes={effectiveMinutes}
-            onModeChange={handleModeChange}
-            onPickTime={handlePickTime}
-          />
+          <div className="topbar-controls">
+            <TimePanel
+              mode={mode}
+              simMinutes={simMinutes}
+              effectiveMinutes={effectiveMinutes}
+              onModeChange={handleModeChange}
+              onPickTime={handlePickTime}
+            />
+          </div>
         </div>
       </header>
 
@@ -352,7 +367,7 @@ function App() {
                     <p className="card-sub">All fields are for today&apos;s lunch service.</p>
                   </div>
                   <span
-                    className={`badge ${cutoffOpen ? 'badge--veg' : 'badge--nonveg'}`}
+                    className={`badge ${cutoffOpen ? 'badge--open' : 'badge--nonveg'}`}
                   >
                     {cutoffOpen ? 'Accepting orders' : 'Cutoff passed'}
                   </span>
@@ -561,16 +576,28 @@ function App() {
                           ? ' Orders at 10:00 are accepted; 10:01 is late.'
                           : ' The cutoff has passed, so this order will be logged as rejected.'}
                       </p>
-                      <button className="btn btn--primary" type="submit">
-                        Place order
-                      </button>
+                      <div className="form-action-group">
+                        {draftTotal > 0 && (
+                          <span
+                            className={`draft-pill no-print ${
+                              remainingAfterDraft >= 0 ? 'draft-pill--ok' : 'draft-pill--over'
+                            }`}
+                          >
+                            Total: {draftTotal} boxes · {Math.abs(remainingAfterDraft)}{' '}
+                            {remainingAfterDraft >= 0 ? 'remaining' : 'over capacity'}
+                          </span>
+                        )}
+                        <button className="btn btn--primary" type="submit">
+                          Place order
+                        </button>
+                      </div>
                     </div>
                   </form>
                 </div>
               </section>
 
               <aside className="order-side" aria-label="Today's position">
-                <section className="card">
+                <section className="card position-card">
                   <div className="card-head">
                     <div>
                       <h2>Today&apos;s position</h2>
@@ -582,12 +609,39 @@ function App() {
                   </div>
                   <div className="card-body">
                     <div className="kv-list">
-                      <div className="kv">
-                        <span>Accepted boxes</span>
-                        <strong>
-                          {acceptedTotal}
-                          <span className="kv-unit"> / {DAILY_CAPACITY}</span>
-                        </strong>
+                      <div className="capacity-hero">
+                        <div className="kv">
+                          <span>Accepted boxes</span>
+                          <strong>
+                            {acceptedTotal}
+                            <span className="kv-unit"> / {DAILY_CAPACITY}</span>
+                          </strong>
+                        </div>
+                        <div className="capacity-block">
+                          <div className="capacity-track">
+                            <div
+                              className={`capacity-fill ${
+                                totals.isOverCapacity ? 'capacity-fill--over' : ''
+                              }`}
+                              style={{
+                                width: `${getCapacityPercent(acceptedTotal)}%`,
+                                backgroundColor: getCapacityFillColor(totals.utilization),
+                              }}
+                            />
+                          </div>
+                          <p className={`capacity-caption ${totals.utilization >= 0.9 ? 'capacity-caption--alert' : ''}`}>
+                            {totals.remaining >= 0 ? (
+                              <>
+                                <span className="num-inline">{totals.remaining}</span> of{" "}
+                                <span className="num-inline">{DAILY_CAPACITY}</span> boxes remaining
+                              </>
+                            ) : (
+                              <>
+                                <span className="num-inline">{Math.abs(totals.remaining)}</span> boxes over capacity
+                              </>
+                            )}
+                          </p>
+                        </div>
                       </div>
                       <div className="kv">
                         <span>Veg boxes</span>
@@ -607,28 +661,10 @@ function App() {
                       </div>
                     </div>
 
-                    <div className="capacity-block">
-                      <div className="capacity-track">
-                        <div
-                          className={`capacity-fill ${
-                            totals.isOverCapacity ? 'capacity-fill--over' : ''
-                          }`}
-                          style={{
-                            width: `${getCapacityPercent(acceptedTotal)}%`,
-                          }}
-                        />
-                      </div>
-                      <p className="capacity-caption">
-                        {totals.remaining >= 0
-                          ? `${totals.remaining} of ${DAILY_CAPACITY} boxes remaining`
-                          : `${Math.abs(totals.remaining)} boxes over capacity`}
-                      </p>
-                    </div>
-
                     <div className="cutoff-box">
                       <span
                         className={`badge ${
-                          cutoffOpen ? 'badge--veg' : 'badge--nonveg'
+                          cutoffOpen ? 'badge--open' : 'badge--nonveg'
                         }`}
                       >
                         {cutoffOpen ? 'Accepting orders' : 'Cutoff passed'}
@@ -675,7 +711,7 @@ function App() {
                   <span className="badge badge--veg">
                     {totals.grand.orders} accepted
                   </span>
-                  <span className="badge badge--neutral">
+                  <span className="badge badge--neutral card-count">
                     {acceptedTotal} boxes
                   </span>
                 </div>
@@ -720,8 +756,12 @@ function App() {
                               )}
                             </td>
                             <td>{getKitchenLabel(order.kitchen)}</td>
-                            <td className="num">{order.veg}</td>
-                            <td className="num">{order.nonVeg}</td>
+                            <td className="num">
+                              <span className={`meal-badge ${order.veg > 0 ? 'meal-badge--veg' : 'meal-badge--zero'}`}>{order.veg}</span>
+                            </td>
+                            <td className="num">
+                              <span className={`meal-badge ${order.nonVeg > 0 ? 'meal-badge--nonveg' : 'meal-badge--zero'}`}>{order.nonVeg}</span>
+                            </td>
                             <td className="num total-cell">
                               {order.veg + order.nonVeg}
                             </td>
@@ -817,7 +857,7 @@ function App() {
                 <span className="date-chip">{dateLabel} · IST</span>
                 <button
                   type="button"
-                  className="btn btn--secondary btn--sm no-print"
+                  className="btn btn--primary btn--sm no-print"
                   onClick={() => window.print()}
                 >
                   Print tally
@@ -855,7 +895,7 @@ function App() {
               }`}
             >
               <span
-                className={`badge ${cutoffOpen ? 'badge--veg' : 'badge--nonveg'}`}
+                className={`badge ${cutoffOpen ? 'badge--open' : 'badge--nonveg'}`}
               >
                 {cutoffOpen ? 'Accepting orders' : 'Cutoff passed'}
               </span>
@@ -877,7 +917,7 @@ function App() {
             </div>
 
             <div className="stat-grid">
-              <section className="stat-card" aria-label="Kitchen 1 totals">
+              <section className="stat-card stat-card--kitchen" aria-label="Kitchen 1 totals">
                 <span className="stat-label">Kitchen 1 · Hebbal</span>
                 <span className="stat-value">
                   {totals.kitchen1.total}
@@ -889,7 +929,7 @@ function App() {
                 </span>
               </section>
 
-              <section className="stat-card" aria-label="Kitchen 2 totals">
+              <section className="stat-card stat-card--kitchen stat-card--kitchen2" aria-label="Kitchen 2 totals">
                 <span className="stat-label">Kitchen 2 · Saraswathipuram</span>
                 <span className="stat-value">
                   {totals.kitchen2.total}
@@ -932,15 +972,21 @@ function App() {
                       }`}
                       style={{
                         width: `${getCapacityPercent(acceptedTotal)}%`,
+                        backgroundColor: getCapacityFillColor(totals.utilization),
                       }}
                     />
                   </div>
-                  <p className="capacity-caption">
-                    {totals.remaining >= 0
-                      ? `${totals.remaining} boxes remaining · ${Math.round(
-                          totals.utilization * 100,
-                        )}% used`
-                      : `${Math.abs(totals.remaining)} boxes over the daily capacity`}
+                  <p className={`capacity-caption ${totals.utilization >= 0.9 ? 'capacity-caption--alert' : ''}`}>
+                    {totals.remaining >= 0 ? (
+                      <>
+                        <span className="num-inline">{totals.remaining}</span> boxes remaining ·{" "}
+                        <span className="num-inline">{Math.floor(totals.utilization * 100)}%</span> used
+                      </>
+                    ) : (
+                      <>
+                        <span className="num-inline">{Math.abs(totals.remaining)}</span> boxes over the daily capacity
+                      </>
+                    )}
                   </p>
                 </div>
               </section>
@@ -969,7 +1015,7 @@ function App() {
                 </div>
                 <span
                   className={`badge ${
-                    totals.isOverCapacity ? 'badge--nonveg' : 'badge--neutral'
+                    totals.isOverCapacity ? 'badge--nonveg' : 'badge--ready'
                   }`}
                 >
                   {totals.isOverCapacity ? 'Check capacity' : 'Ready to prep'}
@@ -1034,7 +1080,9 @@ function App() {
                 return (
                   <section
                     key={kitchen.id}
-                    className="card kitchen-card"
+                    className={`card kitchen-card kitchen-card--kitchen ${
+                      kitchen.id === 'kitchen2' ? 'kitchen-card--kitchen2' : ''
+                    }`}
                     aria-labelledby={`${kitchen.id}-title`}
                   >
                     <div className="card-head">
@@ -1046,7 +1094,7 @@ function App() {
                           {kitchenTotals.veg} veg / {kitchenTotals.nonVeg} non-veg
                         </p>
                       </div>
-                      <span className="badge badge--neutral">
+                      <span className="badge badge--neutral card-count">
                         {kitchenTotals.total} boxes
                       </span>
                     </div>
@@ -1083,8 +1131,12 @@ function App() {
                                     </span>
                                   )}
                                 </td>
-                                <td className="num">{order.veg}</td>
-                                <td className="num">{order.nonVeg}</td>
+                                <td className="num">
+                                  <span className={`meal-badge ${order.veg > 0 ? 'meal-badge--veg' : 'meal-badge--zero'}`}>{order.veg}</span>
+                                </td>
+                                <td className="num">
+                                  <span className={`meal-badge ${order.nonVeg > 0 ? 'meal-badge--nonveg' : 'meal-badge--zero'}`}>{order.nonVeg}</span>
+                                </td>
                                 <td className="num total-cell">
                                   {order.veg + order.nonVeg}
                                 </td>
