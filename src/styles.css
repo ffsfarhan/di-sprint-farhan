@@ -1486,6 +1486,43 @@ p {
   font-weight: 650;
 }
 
+.tally-table tbody td.num,
+.kitchen-card tbody td.num,
+.ledger-card tbody td.num {
+  font-family: 'Playfair Display', 'Lora', Georgia, serif;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.tally-table tfoot td.num,
+.kitchen-card tfoot td.num,
+.ledger-card tfoot td.num {
+  font-family: 'Playfair Display', 'Lora', Georgia, serif;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.ledger-card .card-count,
+.kitchen-card .card-count,
+.ledger-card .meal-badge,
+.kitchen-card .meal-badge {
+  font-family: 'Playfair Display', 'Lora', Georgia, serif;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.stat-card--grand .capacity-caption .num-inline {
+  font-family: 'Playfair Display', 'Lora', Georgia, serif;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.position-card .kv-list > .kv strong {
+  font-family: 'Playfair Display', 'Lora', Georgia, serif;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
 .kitchen-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
